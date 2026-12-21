@@ -34,6 +34,11 @@ const DEPENDENT_PARAMS = {
 const INDEPENDENT_PARAMS = {
     YEARS: 'years'
 };
+// Map between query param integer value and tripType button value
+const TRIP_TYPES = {
+    'oneway': 1,
+    'return': 2
+};
 
 // Define global document elements populated once DOMContentLoaded fires loadSelectors
 let seatsChart = null;
@@ -613,7 +618,7 @@ function handleChangeEvent(event) {
     } else if (event.target.name == TRIP_TYPE_BUTTON_NAME) {
         handleTripTypeChange(event.target.value);
         // Update the query parameter
-        setQueryParam(DEPENDENT_PARAMS.TRIPTYPE, event.target.value == 'return' ? 2 : 1);
+        setQueryParam(DEPENDENT_PARAMS.TRIPTYPE, TRIP_TYPES[event.target.value]);
         writeData();
     } else if (event.target.id == 'tripCountSelector') {
         if (event.target.value == 0) {
@@ -771,7 +776,7 @@ function writeData() {
     } else {
         const yearsToRender = getIntegerElementValue('yearsSlider');
         const kilometres = getIntegerElementValue('distanceSlider');
-        const tripType = getSelectedButtonValue(TRIP_TYPE_BUTTON_NAME) == 'return' ? 2 : 1;
+        const tripType = TRIP_TYPES[getSelectedButtonValue(TRIP_TYPE_BUTTON_NAME)];
         const tripCount = getIntegerElementValue('tripCountSelector');
         const passengerCount = getIntegerElementValue('passengerCountSelector');
         const selectedModel = findSelectedModel(modelName);
