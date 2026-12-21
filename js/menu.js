@@ -118,7 +118,7 @@ export function init(level) {
     menuUL.className = 'menu';
     menuUL.appendChild(createMenuItem(prefix, 'index.html', 'Home'));
     menuUL.appendChild(createListItemWithChildren(prefix, 'Environment', [
-        { href: 'environment/AlbertaPipelinePerspectiveVortex.html', text: 'Alberta Pipeline Perspective Vortex.html' },
+        { href: 'environment/AlbertaPipelinePerspectiveVortex.html', text: 'Alberta Pipeline Perspective Vortex' },
         { href: 'environment/VotingForChange.html', text: 'Voting for Change' },
         { href: 'environment/DearFinancial.html', text: 'Dear Financial Advisor' }
     ]));

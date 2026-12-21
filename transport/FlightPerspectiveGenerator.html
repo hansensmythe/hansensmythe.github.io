@@ -52,13 +52,9 @@
             my one wild and precious life, to quote the poet. I don&rsquo;t want to miss out, or look miserly and
             cold-hearted, or like an uncultured, unworldly, parochial bumpkin. If it&rsquo;s just one trip&mdash;just
             two little flights&mdash;how much CO<sub>2</sub> am I actually contributing?</p>
-        <p>The following Flight Perspective Generator can help to answer that question. See how it works
-            <a href="#fpg">below</a>. (You can check out the <a href="CelebrityFlightPerspectiveGenerator.html">
+        <p>The following Flight Perspective Generator can help to answer that question. (You can check out the <a href="CelebrityFlightPerspectiveGenerator.html">
             Celebrity Flight Perspective Generator</a> as well, if you want to see what the flying mansion people are up to.)
-            You&rsquo;ll notice that the answer is given both in Kilograms of CO<sub>2</sub> but primarily in Hiroshima-sized
-            bomb equivalents. That&rsquo;s a colourful, and accurate, way of expressing the amount of heat that&rsquo;s
-            actually generated every time a plane takes to the skies.</p>
-        <p>If you like, you can ignore the following few paragraphs and skip ahead to the Flight Perspective Generator,
+            If you like, you can ignore the following few paragraphs and skip ahead to the <a href="#fpg">Flight Perspective Generator</a>,
             but it will generate a whole lot more perspective if you read this first:</p>
         <p>We&rsquo;re all aware that the planet is heating up, and fast&mdash;but just how fast? It&rsquo;s sometimes
             hard to wrap our heads around the actual numbers&mdash;they&rsquo;re not only huge but also commonly
@@ -144,16 +140,24 @@
 
         <hr>
         <h2>The Flight Perspective Generator</h2>
-        <p id="fpg">This tool uses test data<a href="#ref8"><sup>8</sup></a> to estimate the global heating resulting from a flight.</p>
+        <p id="fpg">This tool uses test data<a href="#ref8"><sup>8</sup></a> to estimate the global heating resulting from one or more trips by air.</p>
 
         <fieldset id="howManyPeople">
             <legend>How many people are flying?</legend>
             <select id="passengerCountSelector"></select>
         </fieldset>
 
-        <fieldset id="howManyFlights">
-            <legend>How many flights would you like to model? (e.g. select 2 for a return flight)</legend>
-            <select id="flightCountSelector"></select>
+        <fieldset id="tripType">
+            <legend>What kind of trip?</legend>
+            <input type="radio" id="oneway" name="oneOrTwoWay" value="oneway">
+            <label for="oneway">One Way</label>
+            <input type="radio" id="return" name="oneOrTwoWay" value="return">
+            <label for="return">Return</label>
+        </fieldset>
+
+        <fieldset id="howManyTrips">
+            <legend>How many trips would you like to model? (e.g. select 10 to model taking this trip twice a year for 5 years)</legend>
+            <select id="tripCountSelector"></select>
         </fieldset>
 
         <fieldset id="whatSector">
@@ -233,7 +237,7 @@
             <p>Since CO<sub>2</sub> in the atmosphere causes global heating (from sunlight getting absorbed by the Earth, then radiated as heat, which then fails to get radiated back out to space because the greenhouse gases capture it), tracking how CO<sub>2</sub> is reduced is effectively the same as tracking how much heat is added by the CO<sub>2</sub> that remains.
                 I&rsquo;ve read that a Pulse Response Model for CO<sub>2</sub> sequestration includes accounting for three carbon sinks which work at different rates:
                 <ul>
-                    <li>Over years to decades, plants and the upper ocean absorb some CO<sub>2</sub>, but as the ocean absorbs CO<sub>2</sub> it becomes more acidic, which is a whole other problem, and plants can only use CO<sub>2</sub> if they also have good growing conditions - enough sunlight and water - and in the end will release the CO<sub>2</sub> back into the atmosphere, unless they get buried somehow;</li>
+                    <li>Over years to decades, plants and the upper ocean absorb some CO<sub>2</sub>, but as the ocean absorbs CO<sub>2</sub> it becomes more acidic, which is a whole other problem, and plants can only use CO<sub>2</sub> if they also have good growing conditions - enough sunlight and water - and in the end will release the CO<sub>2</sub> back into the atmosphere anyway, unless they get buried somehow;</li>
                     <li>over decades to centuries, the deep ocean absorbs some CO<sub>2</sub>, but as the ocean warms and deep ocean turnover slows, this will become less efficient over time; and</li>
                     <li>over millennia, geological processes react with CO<sub>2</sub> to form minerals. However, a 2023 paper in Nature<a href="#ref10"><sup>10</sup></a> reports that rock organic carbon oxidation CO<sub>2</sub> release offsets the silicate weathering sink, rivalling or even exceeding the CO<sub>2</sub> drawdown by silicate weathering at the global scale. Therefore, the geological component of the Pulse Response Model may be functionally zero.</li>
                 </ul>
