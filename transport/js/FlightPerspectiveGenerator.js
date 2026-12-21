@@ -155,8 +155,8 @@ function initialize() {
     document.getElementById('kmRange').textContent = getFormattedNumber(SLIDER_KM_RANGE * 100);
 
     // Initialize static dropdown lists
-    populateDropdown('passengerCountSelector', MAXIMUM_PASSENGERS, 0);
-    populateDropdown('tripCountSelector', MAXIMUM_TRIPS, 1);
+    populateDropdown('passengerCountSelector', 0, MAXIMUM_PASSENGERS);
+    populateDropdown('tripCountSelector', 1, MAXIMUM_TRIPS);
     // Initialize static sliders (distanceSlider is dynamic based on model and profile)
     document.getElementById('yearsSlider').max = MAXIMUM_YEARS;
 
