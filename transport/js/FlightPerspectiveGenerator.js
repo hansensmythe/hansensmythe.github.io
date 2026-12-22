@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', initialize);
-window.addEventListener('load', applyQueryParams);
+window.addEventListener('load', handleQueryParameters);
 
 import { MODELS, KM_PLUS_MINUS } from './publicFlightsData.js';
 import {
@@ -12,28 +12,33 @@ import {
     getFormattedNumber,
     getTimeToHiroshimaText
 } from './flightCharts.js';
+import { 
+    DEPENDENT_PARAMS,
+    MAXIMUM_YEARS,
+    MODEL_BUTTON_NAME,
+    FLIGHT_PROFILE_BUTTON_NAME,
+    SLIDER_KM_RANGE,
+    applyQueryParams,
+    removeQueryParams,
+    setPassengerCountParam,
+    setTripTypeParam,
+    setTripCountParam,
+    setSectorKmParam,
+    setProfileParam,
+    setModelParam,
+    setDistanceKmParam,
+    setYearsParam
+} from './ParamHandler.js';
+import {
+    getSelectedButtonValue,
+    populateDropdowns,
+    replaceModelButtons,
+    replaceProfileButtons
+} from './ControlHandler.js'
 
 // Control constants
-const MODEL_BUTTON_NAME = 'model';
-const TRIP_TYPE_BUTTON_NAME = 'oneOrTwoWay';
-const FLIGHT_PROFILE_BUTTON_NAME = 'flightProfile';
-const SLIDER_KM_RANGE = 0.30; // Percent higher or lower for kilometre range
 const DEFAULT_SECTOR_KM = 10000;
-const MAXIMUM_TRIPS = 50;
-const MAXIMUM_PASSENGERS = 10;
-const MAXIMUM_YEARS = 10000;
-const DEPENDENT_PARAMS = {
-    DISTANCEKM: 'distance',
-    PROFILE: 'profile',
-    MODEL: 'model',
-    SECTORKM: 'sector',
-    TRIPS: 'trips',
-    TRIPTYPE: 'triptype',
-    PASSENGERS: 'people',
-};
-const INDEPENDENT_PARAMS = {
-    YEARS: 'years'
-};
+const TRIP_TYPE_BUTTON_NAME = 'oneOrTwoWay';
 // Map between query param integer value and tripType button value
 const TRIP_TYPES = {
     'oneway': 1,
@@ -81,68 +86,6 @@ function getSectorRangeString(targetKilometres) {
 }
 
 /**
- * Utility function to replace radio buttons in a div. Always sets value to the optionString because
- * due to profile filtering we can't trust array index values in display buttons to match the raw data.
- * 
- * @param {string} divId - The target div to populate with radio buttons
- * @param {string} buttonName - Common identifier for all radio buttons within this div
- * @param {string[]} optionStrings - Array of strings to be used as option values
- * @param {boolean} isFirstItemChecked - true if we want the first item checked even if there are many items
- */
-function replaceButtons(divId, buttonName, optionStrings, isFirstItemChecked) {
-    const buttonDiv = document.getElementById(divId);
-    buttonDiv.replaceChildren();
-    optionStrings.forEach((optionString, index) => {
-        const id = `${buttonName}${index}`;
-        const radio = document.createElement('input');
-        radio.type = 'radio';
-        radio.name = buttonName;
-        radio.value = optionString;
-        radio.id = id;
-        if (optionStrings.length == 1 || index == 0 && isFirstItemChecked) {
-            radio.checked = true;
-        }
-
-        const label = document.createElement('label');
-        label.setAttribute('for', id);
-        label.innerHTML = optionString;
-
-        // Create a div for each label and radio button so they are organized vertically
-        const innerDiv = document.createElement('div');
-        innerDiv.appendChild(radio);
-        innerDiv.appendChild(label);
-        buttonDiv.appendChild(innerDiv);
-    });
-}
-
-function replaceModelButtons(modelNames) {
-    replaceButtons('modelButtonDiv', MODEL_BUTTON_NAME, modelNames, false);
-}
-
-function replaceProfileButtons(flightProfileNames) {
-    replaceButtons('flightButtonDiv', FLIGHT_PROFILE_BUTTON_NAME, flightProfileNames, true);
-}
-
-/**
- * Given a dropdown list, add options between the initialValue and maxValue, incrementing by 1.
- * Used by passenger count and trip count dropdowns.
- * 
- * @param {string} dropdownId - Identifier of the dropdown to which we'll add options
- * @param {number} initialValue - typically 0 or 1
- * @param {number} maxValue - maximum number to be shown in the dropdown list, probably no more than 50
- */
-function populateDropdown(dropdownId, initialValue, maxValue) {
-    const dropdown = document.getElementById(dropdownId);
-    // Shouldn't need to clear previous options, e.g. dropdown.options.length = 0;
-    for (let i = initialValue; i <= maxValue; i++) {
-        const option = document.createElement('option');
-        option.value = i;
-        option.text = i;
-        dropdown.appendChild(option);
-    }
-}
-
-/**
  * Called once the DOM is loaded, but before stylesheets, images, or subframes have finished loading.
  * Adds generic event listeners for inputs and changes to page controls,
  * populates various static elements, and kicks off a default profile display for default size and sector.
@@ -160,8 +103,8 @@ function initialize() {
     document.getElementById('kmRange').textContent = getFormattedNumber(SLIDER_KM_RANGE * 100);
 
     // Initialize static dropdown lists
-    populateDropdown('passengerCountSelector', 0, MAXIMUM_PASSENGERS);
-    populateDropdown('tripCountSelector', 1, MAXIMUM_TRIPS);
+    populateDropdowns();
+
     // Initialize static sliders (distanceSlider is dynamic based on model and profile)
     document.getElementById('yearsSlider').max = MAXIMUM_YEARS;
 
@@ -180,9 +123,30 @@ function initialize() {
     sectorDisplay.textContent = getSectorRangeString(sectorSlider.value);
 
     // Load the aircraft models that match the defaults
-    const filteredModels = MODELS.filter((model) => model.hasMatchingSector(sectorSlider.value));
-    const filteredModelNames = filteredModels.map(filteredModel => filteredModel.name);
-    replaceModelButtons(filteredModelNames);
+    replaceModelButtons(sectorSlider.value);
+}
+
+/**
+ * Called once the window is loaded and document initialization, CSS, etc. have been applied.
+ * Gets actionable params and calls appropriate handler as required, then writes data.
+ */
+function handleQueryParameters() {
+    const actionableParams = applyQueryParams();
+    const paramHandlers = {
+        [DEPENDENT_PARAMS.PASSENGERS]: handlePassengerCountChange,
+        [DEPENDENT_PARAMS.TRIPTYPE]: handleTripTypeChange,
+        [DEPENDENT_PARAMS.TRIPS]: handleTripCountChange,
+        [DEPENDENT_PARAMS.SECTORKM]: handleSectorChange,
+        [DEPENDENT_PARAMS.MODEL]: handleModelSelection,
+        [DEPENDENT_PARAMS.PROFILE]: handleProfileSelection,
+    };
+    // For each actionable param, call its handler
+    Object.entries(actionableParams).map(([key, value]) => [
+        key,
+        paramHandlers[key] ? paramHandlers[key](value) : undefined
+    ])
+
+    writeData();
 }
 
 /**
@@ -260,11 +224,22 @@ function hideModelControls(isHidden) {
 
 /**
  * Find the selected model using the modelName
+ * 
  * @param {string} modelName - Identifying name of the aircraft model
  * @returns {object} first model in the data with that name (should always be exactly 1)
  */
 function findSelectedModel(modelName) {
     return MODELS.find(model => model.name == modelName);
+}
+
+/**
+ * Find the index of the model from the modelName
+ * 
+ * @param {string} modelName - Identifying name of the aircraft model
+ * @returns {number} index of matching model, if it exists
+ */
+function findSelectedModelIndex(modelName) {
+    return MODELS.findIndex(model => model.name == modelName);
 }
 
 function updateFractionDisplays() {
@@ -286,24 +261,24 @@ function getIntegerElementValue(elementId) {
 }
 
 /**
- * Used by applyQueryParams.setPassengerCount and handleChangeEvent to set the people query param and show the trip type page element.
+ * Used by applyQueryParams and handleChangeEvent to set the people query param and show the trip type page element.
  * 
  * @param {number} passengerCount - Number of passengers for which to calculate the impact
  */
 function handlePassengerCountChange(passengerCount) {
     // Add or update the param in the URL
-    setQueryParam(DEPENDENT_PARAMS.PASSENGERS, passengerCount);
+    setPassengerCountParam(passengerCount);
     // If it isn't already displayed, show the next sector
     showElement('tripType');
 }
 
 /**
- * Used by applyQueryParams.setTripType and handleChangeEvent to set the triptype query param and show the flights page element.
+ * Used by applyQueryParams and handleChangeEvent to set the triptype query param and show the flights page element.
  * @param {number} oneOrTwoWay - 1 for one-way or 2 for return. No other values allowed or expected
  */
 function handleTripTypeChange(oneOrTwoWay) {
     // Add or update the param in the URL
-    setQueryParam(DEPENDENT_PARAMS.TRIPTYPE, oneOrTwoWay);
+    setTripTypeParam(oneOrTwoWay);
     // If they aren't already displayed, show the next sectors
     showElement('howManyTrips');
     // Since the default number of trips is 1, do all the things we'd do if the user had selected a different number
@@ -311,47 +286,44 @@ function handleTripTypeChange(oneOrTwoWay) {
 }
 
 /**
- * Used by applyQueryParams.setTripCount and handleChangeEvent to set trips and sector query parameters
+ * Used by applyQueryParams and handleChangeEvent to set trips and sector query parameters
  * and display the appropriate page elements.
  * 
  * @param {number} tripCount - Number of trips for which to calculate the impact
  */
 function handleTripCountChange(tripCount) {
     // Add or update the param in the URL
-    setQueryParam(DEPENDENT_PARAMS.TRIPS, tripCount);
+    setTripCountParam(tripCount);
     // Since the sector has a default value, it too should be added to the query params
-    setQueryParam(DEPENDENT_PARAMS.SECTORKM, getIntegerElementValue('sectorSlider'));
+    setSectorKmParam(getIntegerElementValue('sectorSlider'));
     // If it isn't already displayed, show the next sector
     showElement('whatSector');
     showElement('aircraftMatches');
 }
 
 /**
- * Used by applyQueryParams.setSector and handleInputEvent to filter the list of models, preselect a model if there is 
+ * Used by applyQueryParams and handleInputEvent to filter the list of models, preselect a model if there is 
  * only one in the list (and display its profiles), and hide or display various page elements.
  */
 function handleSectorChange() {
     // Generate a filtered subset of models that match the kilometres flown.
     const targetKilometres = getIntegerElementValue('sectorSlider');
-    const filteredModels = MODELS.filter((model) => model.hasMatchingSector(targetKilometres));
-    const filteredModelNames = filteredModels.map(filteredModel => filteredModel.name);
-    replaceModelButtons(filteredModelNames);
+    const filteredModelNames = replaceModelButtons(targetKilometres);
     showElement('aircraftMatches');
     hideElement('selectedAircraft');
 
     if (filteredModelNames.length == 1) {
         // The model will already be preselected. Populate flight profiles for the one model
         const selectedModel = findSelectedModel(filteredModelNames[0]);
-        const filteredProfileNames = selectedModel.getMatchingSectorProfileNames(targetKilometres);
         showElement('flightProfiles');
-        replaceProfileButtons(filteredProfileNames);
+        const filteredProfileNames = replaceProfileButtons(targetKilometres, selectedModel);
         // Recalculate using the first flight profile
-        setQueryParam(DEPENDENT_PARAMS.PROFILE, 0);
+        setProfileParam(0);
         recalculateProfile(selectedModel.getProfileFromName(filteredProfileNames[0]));
         writeData();
     } else {
         hideQuestionElements(4);
-        replaceProfileButtons([]);
+        replaceProfileButtons();
         hideChartElements(true);
     }
 
@@ -360,239 +332,45 @@ function handleSectorChange() {
 }
 
 /**
- * Used by applyQueryParams.setModel and handleClickEvent to update model and profile lists.
+ * Used by applyQueryParams and handleClickEvent to update model and profile lists.
  * 
- * @param {string} modelName - Name of the selected model, e.g. "Airbus A350-900"
+ * @param {object} selectedModel - The selected model object
  */
-function handleModelSelection(modelName) {
-    // Add or update the INDEX of the selected button in the URL
-    const modelButtonDiv = document.getElementById('modelButtonDiv');
-    const modelButtons = modelButtonDiv.querySelectorAll('input[type="radio"]');
-    const selectedModelIndex = [...modelButtons].findIndex(model => model.checked);
-    setQueryParam(DEPENDENT_PARAMS.MODEL, selectedModelIndex);
-    // We have no further dependent query parameters to delete
+function handleModelSelection(selectedModel) {
+    // Add or update the absolute index of the selected model in the URL
+    const selectedModelIndex = findSelectedModelIndex(selectedModel.name);
+    setModelParam(selectedModelIndex);
 
-    const selectedModel = findSelectedModel(modelName);
-    const selectedAircraft = document.getElementById('selectedAircraft');
-    selectedAircraft.textContent = `Your selected aircraft: ${selectedModel.name}`;
-    // We may be in the process of selecting a specific model from a sector-filtered list
-    // so we should only get the flight profiles that match current values.
-    const flightProfileNames = selectedModel.getMatchingSectorProfileNames(getIntegerElementValue('sectorSlider'));
-    // Once selected, we don't need to see the list again
-    hideElement('aircraftMatches');
-    showElement('selectedAircraft');
-    showElement('flightProfiles');
-    showElement('whatDistance');
-    showElement('howManyYears');
-    replaceProfileButtons(flightProfileNames);
-    // Recalculate using the default first flight profile
-    recalculateProfile(selectedModel.getProfileFromName(flightProfileNames[0]));
+    // This section must occur after handleSectorChange has replaced the model buttons 
+    const selectedModelButton = document.querySelector(`input[name="${MODEL_BUTTON_NAME}"][value="${selectedModel.name}"]`);
+    if (selectedModelButton) {
+        selectedModelButton.checked = true;
+
+        const selectedAircraft = document.getElementById('selectedAircraft');
+        selectedAircraft.textContent = `Your selected aircraft: ${selectedModel.name}`;
+        // Once selected, we don't need to see the list again
+        hideElement('aircraftMatches');
+        showElement('selectedAircraft');
+        showElement('flightProfiles');
+        showElement('whatDistance');
+        showElement('howManyYears');
+        const filteredProfileNames = replaceProfileButtons(getIntegerElementValue('sectorSlider'), selectedModel);
+        // Recalculate using the default first flight profile
+        recalculateProfile(selectedModel.getProfileFromName(filteredProfileNames[0]));
+    }
 }
 
 /**
- * Used by applyQueryParams.setProfile and handleChangeEvent to update profile value.
+ * Used by applyQueryParams and handleChangeEvent to update profile value.
  * 
- * @param {string} profileName - Name of the selected flight profile, e.g. "Long Haul (318 seats)"
+ * @param {number} profileIndex - The index of the selected flight profile from the selected model
  */
-function handleProfileSelection(profileName) {
-    // We have selected a flight profile. Go back and find the model to which it applied.
-    const selectedModel = findSelectedModel(getSelectedButtonValue(MODEL_BUTTON_NAME));
-    // From the currently selected model, load the flight profile matching the target.
-    // We cannot trust indexing from raw data, as the buttons may be filtered.
-    const selectedProfile = selectedModel.getProfileFromName(profileName);
-    recalculateProfile(selectedProfile);
-}
-
-/**
- * Update URL to include a query parameters
- * 
- * @param {string} key - query parameter name, e.g. 's' for sector in kilometres
- * @param {string} value - value string matching parameter, e.g. '2500'
- */
-function setQueryParam(key, value) {
-    // Parse the current URL
-    const url = new URL(window.location);
-
-    // Set or update the query parameter
-    url.searchParams.set(key, value);
-
-    // Update the browser URL without reloading
-    window.history.replaceState({}, '', url.toString());
-    // Use pushState if you want to preserve history, or replaceState if you want to replace the current entry
-}
-
-/**
- * Remove a set of dependent query parameters from the URL. Query parameters are chained and dependent upon the existence
- * of other query parameters higher up the chain, in order: 'distance' (km of travel), 'profile' (profile index),
- * 'model' (model index), 'sector' (sector km), 'flights' (number of flights), and 'people' (passenger count)
- * 
- * @param {number} paramCount - Number of query parameters to remove, e.g. 2 would remove 'years' and 'distance'
- */
-function removeQueryParams(paramCount) {
-    const url = new URL(window.location.href);
-    Object.keys(DEPENDENT_PARAMS).forEach((key, index) => {
-        // Index: 0 (years), 1 (distance), ... 5 (flights), 6 (people)
-        if (paramCount >= index) {
-            url.searchParams.delete(DEPENDENT_PARAMS[key]);
-        }
-    });
-    window.history.replaceState({}, '', url.toString());
-}
-
-/**
- * Remove a single query parameter from the URL
- * 
- * @param {string} paramKey - The string used to identify the parameter in the URL query, e.g. 'years'
- */
-function removeQueryParam(paramKey) {
-    const url = new URL(window.location.href);
-    url.searchParams.delete(paramKey);
-    window.history.replaceState({}, '', url.toString());
-}
-
-/**
- * Called once the window is loaded and all document initialization, CSS, etc. has been applied
- */
-function applyQueryParams() {
-    const params = new URLSearchParams(window.location.search);
-    // Set independent parameters
-    setYears();
-    // Kick off chain of dependent parameters
-    setPassengerCount();
-    // Recalculate to ensure values have been updated
-    writeData();
-
-    function setYears() {
-        const years = getCleanQueryParam(INDEPENDENT_PARAMS.YEARS, 1, MAXIMUM_YEARS, false);
-        if (years !== undefined) {
-            const yearsRange = document.getElementById('yearsSlider');
-            yearsRange.value = years;
-            const yearsDisplay = document.getElementById('yearsDisplay');
-            yearsDisplay.textContent = years;
-        }
-    }
-
-    function setPassengerCount() {
-        const passengerCount = getCleanQueryParam(DEPENDENT_PARAMS.PASSENGERS, 0, MAXIMUM_PASSENGERS, true);
-        if (passengerCount !== undefined) {
-            const select = document.getElementById('passengerCountSelector');
-            select.value = passengerCount;
-
-            // Only proceed to trip type if passengerCount > 0
-            if (passengerCount > 0) {
-                handlePassengerCountChange(passengerCount);
-                setTripType();
-            }
-        }
-    }
-
-    function setTripType() {
-        const oneOrTwoWay = getCleanQueryParam(DEPENDENT_PARAMS.TRIPTYPE, 1, 2, true);
-        if (oneOrTwoWay !== undefined) {
-            const matchingRadioId = oneOrTwoWay == 2 ? 'return' : 'oneway';
-            document.querySelector(`input[name="oneOrTwoWay"][value="${matchingRadioId}"]`).checked = true;
-
-            // Only proceed to trip count if trip type is defined
-            handleTripTypeChange(oneOrTwoWay);
-            setTripCount();
-        }
-    }
-
-    function setTripCount() {
-        const tripCount = getCleanQueryParam(DEPENDENT_PARAMS.TRIPS, 0, MAXIMUM_TRIPS, true);
-        if (tripCount !== undefined) {
-            const select = document.getElementById('tripCountSelector');
-            select.value = tripCount;
-
-            // Only proceed to sector selection if tripCount > 0
-            if (tripCount > 0) {
-                handleTripCountChange(tripCount);
-                setSector();
-            }
-        }
-    }
-
-    function setSector() {
-        const sectorSlider = document.getElementById('sectorSlider');
-        // Maximum slider value is calculated in initialization based on the model with the longest sector
-        const sectorKm = getCleanQueryParam(DEPENDENT_PARAMS.SECTORKM, 1, sectorSlider.max, true);
-        // We could just use falsiness here, as sectorKm will be > 0 if it's present at all
-        if (sectorKm) {
-            sectorSlider.value = sectorKm;
-            handleSectorChange();
-
-            // Dispatching an input event will display and update the model names.
-            // Given a sector, we don't need to know the names of the aircraft displayed,
-            // only the index number of the checked button.
-            setModel();
-        }
-    }
-
-    function setModel() {
-         // There are currently 83 models, but only a subset would ever be shown, based on sector
-        const modelIndex = getCleanQueryParam(DEPENDENT_PARAMS.MODEL, 0, 82, true);
-        if (modelIndex !== undefined) {
-            const modelButtonDiv = document.getElementById('modelButtonDiv');
-            const modelButtons = modelButtonDiv.querySelectorAll('input[type="radio"]');
-            if (modelIndex < modelButtons.length) {
-                modelButtons[modelIndex].checked = true;
-                handleModelSelection(modelButtons[modelIndex].value);
-
-                setProfile();
-            }
-        }
-    }
-
-    function setProfile() {
-        // No model has more than four profiles
-        const profileIndex = getCleanQueryParam(DEPENDENT_PARAMS.PROFILE, 0, 3, true);
-        if (profileIndex !== undefined) {
-            const profileButtonDiv = document.getElementById('flightButtonDiv');
-            const profileButtons = profileButtonDiv.querySelectorAll('input[type="radio"]');
-            if (profileIndex < profileButtons.length) {
-                profileButtons[profileIndex].checked = true;
-                handleProfileSelection(profileButtons[profileIndex].value);
-
-                setDistance();
-            }
-        }
-    }
-
-    function setDistance() {
-        const sectorSlider = document.getElementById('sectorSlider');
-        // Allow up to SLIDER_KM_RANGE more kilometres for the trip distance
-        const distanceKm = getCleanQueryParam(DEPENDENT_PARAMS.DISTANCEKM, 0, sectorSlider.max * (1 + SLIDER_KM_RANGE), false);
-        if (distanceKm !== undefined) {
-            const distanceRange = document.getElementById('distanceSlider');
-            distanceRange.value = distanceKm;
-            const distanceDisplay = document.getElementById('distanceDisplay');
-            distanceDisplay.textContent = distanceKm;
-        }
-    }
-
-    /**
-     * 
-     * @param {string} param - Query string key, e.g. 'people'
-     * @param {number} minValue - Lowest acceptable value for parameter
-     * @param {number} maxValue - Highest acceptable value for parameter 
-     * @param {boolean} isCascadeDelete - If true and value is out of range delete all dependent params,
-     *                                    else if true just delete the given param
-     * @returns integer value from the given query parameter if possible, else undefined
-     */
-    function getCleanQueryParam(param, minValue, maxValue, isCascadeDelete) {
-        const value = parseInt(params.get(param), 10);
-        if (isNaN(value) || value < minValue || value > maxValue) {
-            if (isCascadeDelete) {
-                // Remove this and all dependent query parameters
-                const paramValues = Object.values(DEPENDENT_PARAMS);
-                const index = paramValues.indexOf(param);
-                removeQueryParams(index);
-            } else {
-                removeQueryParam(param);
-            }
-            return undefined;
-        }
-        return value;
+function handleProfileSelection(profileIndex) {
+    // This section must occur after handleModelSelection has replaced the profile buttons
+    const profileButtons = document.querySelectorAll(`input[name="${FLIGHT_PROFILE_BUTTON_NAME}"]`);
+    if (profileIndex < profileButtons.length) {
+        profileButtons[profileIndex].checked = true;
+        recalculateProfile(profileIndex);
     }
 }
 
@@ -618,7 +396,7 @@ function handleChangeEvent(event) {
     } else if (event.target.name == TRIP_TYPE_BUTTON_NAME) {
         handleTripTypeChange(event.target.value);
         // Update the query parameter
-        setQueryParam(DEPENDENT_PARAMS.TRIPTYPE, TRIP_TYPES[event.target.value]);
+        setTripTypeParam(TRIP_TYPES[event.target.value]);
         writeData();
     } else if (event.target.id == 'tripCountSelector') {
         if (event.target.value == 0) {
@@ -638,15 +416,15 @@ function handleChangeEvent(event) {
         const flightButtonDiv = document.getElementById('flightButtonDiv');
         const profileButtons = flightButtonDiv.querySelectorAll('input[type="radio"]');
         const selectedProfileIndex = [...profileButtons].findIndex(profile => profile.checked);
-        setQueryParam(DEPENDENT_PARAMS.PROFILE, selectedProfileIndex);
+        setProfileParam(selectedProfileIndex);
         writeData();
     } else if (event.target.id == 'distanceSlider') {
         // Add or update the param in the URL
-        setQueryParam(DEPENDENT_PARAMS.DISTANCEKM, event.target.value);
+        setDistanceKmParam(event.target.value);
         writeData();
     } else if (event.target.id == 'yearsSlider') {
         // Add or update the param in the URL
-        setQueryParam(INDEPENDENT_PARAMS.YEARS, event.target.value);
+        setYearsParam(event.target.value);
         writeData();
     } else if (event.target.id == 'enableModelControls') {
         hideModelControls(!event.target.checked);
@@ -680,8 +458,9 @@ function handleClickEvent(event) {
         // - user then selects 0 flights, then 1 flight so that aircraftMatches is hidden, then clicks sectorSlider
         // At this point list of aircraft is shown with previously selected aircraft selected. The user should be
         // able to click on the existing selection or change to another one, and get the same functionality.
-        handleModelSelection(event.target.value);
-        setQueryParam(DEPENDENT_PARAMS.PROFILE, 0);
+        // Look up the model matching the target name.
+        handleModelSelection(findSelectedModel(event.target.value));
+        setProfileParam(0);
         writeData();
     }
 }
@@ -694,7 +473,7 @@ function handleClickEvent(event) {
 function handleInputEvent(event) {
     if (event.target.id == 'sectorSlider') {
         // Add or update the param in the URL
-        setQueryParam(DEPENDENT_PARAMS.SECTORKM, event.target.value);
+        setSectorKmParam(event.target.value);
         handleSectorChange();
     } else if (event.target.id == 'distanceSlider') {
         const distanceDisplay = document.getElementById('distanceDisplay');
@@ -728,19 +507,6 @@ function handleInputEvent(event) {
     }
 
     // We don't need to listen for 'input' events from any other controls, so no 'else' is needed here
-}
-
-// Convenience function for writeData. Used for tripType, models, and flight profiles.
-// Returns undefined if no button had been checked, so calling methods can tell when to bail out.
-function getSelectedButtonValue(buttonName) {
-    // Note that if a model has not been selected, but the user starts playing with the other controls,
-    // change events will get generated that will try to recalculate things, but we won't find a value.
-    const queryResult = document.querySelector(`input[name="${buttonName}"]:checked`);
-    if (queryResult) {
-        return queryResult.value;
-    } else {
-        return undefined;
-    }
 }
 
 /**
@@ -814,7 +580,7 @@ function writeSeatsData({ kgBurnedFuel, burnedMegajoules, totalMegajoules, years
     const passengerCount = getIntegerElementValue('passengerCountSelector');
     // For the title we could have included labelText ("Your seat" or "Your x seats")
     // except for the apostrophe! Build title from scratch:
-    const titleText = `Your ${passengerCount == 1 ? "seat's" : passengerCount + " seats'"} ${getFormattedNumber(passengerCount / seatsCount * 100)}% share of ${tripCount > 1 ? tripCount + ' flights' : 'the flight'}`;
+    const titleText = `Your ${passengerCount == 1 ? "seat's" : passengerCount + " seats'"} ${getFormattedNumber(passengerCount / seatsCount * 100)}% share of ${tripCount > 1 ? tripCount + ' trips' : 'the trip'}`;
     document.getElementById('seatsTitle').innerText = titleText;
     document.getElementById('seatsBurnedFuel').innerText = `${getFormattedNumber(kgBurnedFuel)} kg`;
 
