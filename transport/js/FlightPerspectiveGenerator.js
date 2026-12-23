@@ -14,7 +14,6 @@ import {
 } from './flightCharts.js';
 import { 
     DEPENDENT_PARAMS,
-    MAXIMUM_YEARS,
     MODEL_BUTTON_NAME,
     FLIGHT_PROFILE_BUTTON_NAME,
     SLIDER_KM_RANGE,
@@ -31,7 +30,7 @@ import {
 } from './ParamHandler.js';
 import {
     getSelectedButtonValue,
-    populateDropdowns,
+    initializeStaticControls,
     replaceModelButtons,
     replaceProfileButtons
 } from './ControlHandler.js'
@@ -103,10 +102,7 @@ function initialize() {
     document.getElementById('kmRange').textContent = getFormattedNumber(SLIDER_KM_RANGE * 100);
 
     // Initialize static dropdown lists
-    populateDropdowns();
-
-    // Initialize static sliders (distanceSlider is dynamic based on model and profile)
-    document.getElementById('yearsSlider').max = MAXIMUM_YEARS;
+    initializeStaticControls();
 
     // Initially disable all controls and charts. They're reenabled as the user progresses through the questions.
     hideQuestionElements(8);

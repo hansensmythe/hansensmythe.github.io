@@ -3,6 +3,7 @@ import {
     MODEL_BUTTON_NAME,
     MAXIMUM_PASSENGERS,
     MAXIMUM_TRIPS,
+    MAXIMUM_YEARS
 } from './ParamHandler.js';
 
 import { MODELS } from './publicFlightsData.js';
@@ -44,9 +45,10 @@ function populateDropdown(dropdownId, initialValue, maxValue) {
     }
 }
 
-export function populateDropdowns() {
+export function initializeStaticControls() {
     populateDropdown('passengerCountSelector', 0, MAXIMUM_PASSENGERS);
     populateDropdown('tripCountSelector', 1, MAXIMUM_TRIPS);
+    document.getElementById('yearsSlider').max = MAXIMUM_YEARS;
 }
 
 /**
