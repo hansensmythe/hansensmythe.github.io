@@ -113,18 +113,18 @@ export function applyQueryParams() {
             const model = MODELS[modelIndex];
             if (model !== undefined) {
                 actionableParams[DEPENDENT_PARAMS.MODEL] = model;
-                applyProfileParam();
+                applyProfileParam(model);
             }
         }
     }
 
-    function applyProfileParam() {
-        // No model has more than four profiles
-         // We must NOT try to set the profileButton here, because FPG.replaceProfileButtons must fire first.
-        const profileIndex = getCleanQueryParam(DEPENDENT_PARAMS.PROFILE, 0, 3, true);
+    function applyProfileParam(model) {
+        // No model has more than 6 profiles, so maximum index value is 5. However, we must return the model along with
+        // the profile index so that FPG.handleProfileSelection has the correct context. The profile index should be the
+        // absolute value, not the index of a filtered button.
+        const profileIndex = getCleanQueryParam(DEPENDENT_PARAMS.PROFILE, 0, 5, true);
         if (profileIndex !== undefined) {
-            // We don't need to return the whole profile: just return the selected index
-            actionableParams[DEPENDENT_PARAMS.PROFILE] = profileIndex;
+            actionableParams[DEPENDENT_PARAMS.PROFILE] = {model, profileIndex};
             applyDistanceParam();
         }
     }
@@ -134,10 +134,7 @@ export function applyQueryParams() {
         // Allow up to SLIDER_KM_RANGE more kilometres for the trip distance
         const distanceKm = getCleanQueryParam(DEPENDENT_PARAMS.DISTANCEKM, 0, sectorSlider.max * (1 + SLIDER_KM_RANGE), false);
         if (distanceKm !== undefined) {
-            const distanceRange = document.getElementById('distanceSlider');
-            distanceRange.value = distanceKm;
-            const distanceDisplay = document.getElementById('distanceDisplay');
-            distanceDisplay.textContent = distanceKm;
+            actionableParams[DEPENDENT_PARAMS.DISTANCEKM] = distanceKm;
         }
     }
 

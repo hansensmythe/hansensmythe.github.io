@@ -27,6 +27,9 @@ class Model {
         // Used when getting the flight profile from the name in the button
         return this.flightProfiles.find(profile => profile.name == profileName);
     }
+    getProfileIndexFromName(profileName) {
+        return this.flightProfiles.findIndex(profile => profile.name == profileName);
+    }
     hasMatchingSectorAndSeats(targetKilometres, targetSeats) {
         return this.flightProfiles.some(profile => profile.hasKmAndSeatsInRange(targetKilometres, targetSeats));
     }
