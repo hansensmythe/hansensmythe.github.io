@@ -15,7 +15,7 @@ export const DEPENDENT_PARAMS = {
 const INDEPENDENT_PARAMS = {
     YEARS: 'years'
 };
-export const SLIDER_KM_RANGE = 0.30; // Percent higher or lower for kilometre range
+export const SLIDER_KM_RANGE = 0.50; // Percent higher or lower for kilometre range
 export const MODEL_BUTTON_NAME = 'model';
 export const FLIGHT_PROFILE_BUTTON_NAME = 'flightProfile';
 
@@ -124,7 +124,7 @@ export function applyQueryParams() {
         // absolute value, not the index of a filtered button.
         const profileIndex = getCleanQueryParam(DEPENDENT_PARAMS.PROFILE, 0, 5, true);
         if (profileIndex !== undefined) {
-            actionableParams[DEPENDENT_PARAMS.PROFILE] = {model, profileIndex};
+            actionableParams[DEPENDENT_PARAMS.PROFILE] = {model, profileIndex, isParamChange: true};
             applyDistanceParam();
         }
     }

@@ -367,13 +367,16 @@ function handleModelSelection(selectedModel) {
  * @param {object} model - The selected model
  * @param {number} profileIndex - The index of the selected flight profile from the selected model
  */
-function handleProfileSelection({model, profileIndex}) {
-    // This section must occur after handleModelSelection has replaced the profile buttons
-    const profileButtons = document.querySelectorAll(`input[name="${FLIGHT_PROFILE_BUTTON_NAME}"]`);
-    if (profileIndex < profileButtons.length) {
-        profileButtons[profileIndex].checked = true;
-        recalculateProfile(model.flightProfiles[profileIndex]);
+function handleProfileSelection({model, profileIndex, isParamChange}) {
+    // This section must occur after handleModelSelection has replaced the profile buttons.
+    // The profile buttons are a filtered subset, so the profileIndex does not directly apply to the profileButtons.
+    // If this was executed from handleChangeEvent the button will already have been pressed so we don't need to re-check it,
+    // but if it was executed from handleQueryParameters we'll need to set the button to match the parameter.
+    const selectedProfile = model.flightProfiles[profileIndex];
+    if (isParamChange) {
+        document.querySelector(`input[name="${FLIGHT_PROFILE_BUTTON_NAME}"][value="${selectedProfile.name}"]`).checked = true;
     }
+    recalculateProfile(selectedProfile);
 }
 
 /**
@@ -382,6 +385,8 @@ function handleProfileSelection({model, profileIndex}) {
  * @param {number} distanceKm - Fine tuned distance value for selected model and flight profile
  */
 function handleDistanceChange(distanceKm) {
+    const distanceRange = document.getElementById('distanceSlider');
+    distanceRange.value = distanceKm;
     const distanceDisplay = document.getElementById('distanceDisplay');
     distanceDisplay.textContent = distanceKm;
 }
