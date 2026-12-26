@@ -134,7 +134,7 @@ export function applyQueryParams() {
         // Allow up to SLIDER_KM_RANGE more kilometres for the trip distance
         const distanceKm = getCleanQueryParam(DEPENDENT_PARAMS.DISTANCEKM, 0, sectorSlider.max * (1 + SLIDER_KM_RANGE), false);
         if (distanceKm !== undefined) {
-            actionableParams[DEPENDENT_PARAMS.DISTANCEKM] = distanceKm;
+            actionableParams[DEPENDENT_PARAMS.DISTANCEKM] = {distanceKm, isParamChange: true};
         }
     }
 

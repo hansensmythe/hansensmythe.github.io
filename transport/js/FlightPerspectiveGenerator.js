@@ -366,6 +366,7 @@ function handleModelSelection(selectedModel) {
  * 
  * @param {object} model - The selected model
  * @param {number} profileIndex - The index of the selected flight profile from the selected model
+ * @param {boolean} isParamChange - True if this change is coming from a query param rather than controls
  */
 function handleProfileSelection({model, profileIndex, isParamChange}) {
     // This section must occur after handleModelSelection has replaced the profile buttons.
@@ -383,12 +384,17 @@ function handleProfileSelection({model, profileIndex, isParamChange}) {
  * Update the distance display to match the new distanceKm value.
  * 
  * @param {number} distanceKm - Fine tuned distance value for selected model and flight profile
+ * @param {boolean} isParamChange - True if this change is coming from a query param rather than controls
  */
-function handleDistanceChange(distanceKm) {
-    const distanceRange = document.getElementById('distanceSlider');
-    distanceRange.value = distanceKm;
+function handleDistanceChange({distanceKm, isParamChange}) {
+    if (isParamChange) {
+        const distanceRange = document.getElementById('distanceSlider');
+        distanceRange.value = distanceKm;
+    }
+    // If this was called from handleInputEvent, the distanceSlider would already have changed, so we just update the text
     const distanceDisplay = document.getElementById('distanceDisplay');
     distanceDisplay.textContent = distanceKm;
+    setDistanceKmParam(distanceKm);
 }
 
 /**
@@ -438,7 +444,6 @@ function handleChangeEvent(event) {
             writeData();
         }
     } else if (event.target.id == 'distanceSlider') {
-        // Add or update the param in the URL
         setDistanceKmParam(event.target.value);
         writeData();
     } else if (event.target.id == 'yearsSlider') {
@@ -499,7 +504,7 @@ function handleInputEvent(event) {
         setSectorKmParam(event.target.value);
         handleSectorChange();
     } else if (event.target.id == 'distanceSlider') {
-        handleDistanceChange(event.target.value);
+        handleDistanceChange({distanceKm: event.target.value});
     } else if (event.target.id == 'yearsSlider') {
         const yearsDisplay = document.getElementById('yearsDisplay');
         yearsDisplay.textContent = event.target.value;
@@ -546,11 +551,10 @@ function recalculateProfile(selectedProfile) {
     const distanceSlider = document.getElementById('distanceSlider');
     const min = selectedProfile.kilometres * (1 - SLIDER_KM_RANGE);
     const max = selectedProfile.kilometres * (1 + SLIDER_KM_RANGE);
+    // Reset the distanceKm min and max to match the profile
     distanceSlider.min = min.toFixed(0);
     distanceSlider.max = max.toFixed(0);
-    distanceSlider.value = selectedProfile.kilometres;
-    const distanceDisplay = document.getElementById('distanceDisplay');
-    distanceDisplay.innerText = selectedProfile.kilometres;
+    handleDistanceChange({distanceKm: selectedProfile.kilometres});
 }
 
 /**
