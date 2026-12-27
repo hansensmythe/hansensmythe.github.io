@@ -12,7 +12,7 @@ export const DEPENDENT_PARAMS = {
     TRIPTYPE: 'triptype',
     PASSENGERS: 'people',
 };
-const INDEPENDENT_PARAMS = {
+export const INDEPENDENT_PARAMS = {
     YEARS: 'years'
 };
 export const SLIDER_KM_RANGE = 0.50; // Percent higher or lower for kilometre range
@@ -20,90 +20,70 @@ export const MODEL_BUTTON_NAME = 'model';
 export const FLIGHT_PROFILE_BUTTON_NAME = 'flightProfile';
 
 /**
- * Called by FlightPerspectiveGenerator to read query parameters and apply the values to page controls
+ * Called by FlightPerspectiveGenerator to read, validate, and return query parameters or associated objects such as model
  * 
- * @returns {object} containing keys and values for any query parameters with new values
+ * @returns {object} containing keys and values for valid query parameters
  */
-export function applyQueryParams() {
+export function getValidQueryParams() {
     const params = new URLSearchParams(window.location.search);
 
     // Add each changed parameter to the actionableParams
     const actionableParams = {};
 
     // Set independent parameters
-    applyYearsParam();
+    readYearsParam();
     // Kick off chain of dependent parameters
-    applyPassengersParam();
+    readPassengersParam();
 
     return actionableParams;
 
-    function applyYearsParam() {
+    function readYearsParam() {
         const years = getCleanQueryParam(INDEPENDENT_PARAMS.YEARS, 1, MAXIMUM_YEARS, false);
         if (years !== undefined) {
-            const yearsRange = document.getElementById('yearsSlider');
-            yearsRange.value = years;
-            const yearsDisplay = document.getElementById('yearsDisplay');
-            yearsDisplay.textContent = years;
+            actionableParams[INDEPENDENT_PARAMS.YEARS] = years;
         }
     }
 
-    function applyPassengersParam() {
+    function readPassengersParam() {
         const passengerCount = getCleanQueryParam(DEPENDENT_PARAMS.PASSENGERS, 0, MAXIMUM_PASSENGERS, true);
-        if (passengerCount !== undefined) {
-            const select = document.getElementById('passengerCountSelector');
-            select.value = passengerCount;
-
-            // Only proceed to trip type if passengerCount > 0
-            if (passengerCount > 0) {
-                actionableParams[DEPENDENT_PARAMS.PASSENGERS] = passengerCount;
-                applyTripTypeParam();
-            }
+        if (passengerCount > 0) {
+            actionableParams[DEPENDENT_PARAMS.PASSENGERS] = passengerCount;
+            readTripTypeParam();
         }
     }
 
-    function applyTripTypeParam() {
+    function readTripTypeParam() {
         const oneOrTwoWay = getCleanQueryParam(DEPENDENT_PARAMS.TRIPTYPE, 1, 2, true);
         if (oneOrTwoWay !== undefined) {
-            const matchingRadioId = oneOrTwoWay == 2 ? 'return' : 'oneway';
-            document.querySelector(`input[name="oneOrTwoWay"][value="${matchingRadioId}"]`).checked = true;
-
             // Only proceed to trip count if trip type is defined
             actionableParams[DEPENDENT_PARAMS.TRIPTYPE] = oneOrTwoWay;
-            applyTripCountParam();
+            readTripCountParam();
         }
     }
 
-    function applyTripCountParam() {
+    function readTripCountParam() {
         const tripCount = getCleanQueryParam(DEPENDENT_PARAMS.TRIPS, 0, MAXIMUM_TRIPS, true);
         if (tripCount !== undefined) {
-            const select = document.getElementById('tripCountSelector');
-            select.value = tripCount;
-
             // Only proceed to sector selection if tripCount > 0
             if (tripCount > 0) {
                 actionableParams[DEPENDENT_PARAMS.TRIPS] = tripCount;
-                applySectorParam();
+                readSectorParam();
             }
         }
     }
 
-    function applySectorParam() {
+    function readSectorParam() {
         const sectorSlider = document.getElementById('sectorSlider');
         // Maximum slider value is calculated in initialization based on the model with the longest sector
         const sectorKm = getCleanQueryParam(DEPENDENT_PARAMS.SECTORKM, 1, sectorSlider.max, true);
         // We could just use falsiness here, as sectorKm will be > 0 if it's present at all
         if (sectorKm) {
-            sectorSlider.value = sectorKm;
             actionableParams[DEPENDENT_PARAMS.SECTORKM] = sectorKm;
-
-            // Dispatching an input event will display and update the model names.
-            // Given a sector, we don't need to know the names of the aircraft displayed,
-            // only the index number of the checked button.
-            applyModelParam();
+            readModelAndProfileParam();
         }
     }
 
-    function applyModelParam() {
+    function readModelAndProfileParam() {
          // There are currently 83 models. Although only a subset would be shown, we want to deal
          // with the MODELS index value for clarity, rather than the modelButton index value.
          // If the modelButton subset does not match the sector implied by the modelIndex, we ignore it.
@@ -112,29 +92,24 @@ export function applyQueryParams() {
         if (modelIndex !== undefined) {
             const model = MODELS[modelIndex];
             if (model !== undefined) {
-                actionableParams[DEPENDENT_PARAMS.MODEL] = model;
-                applyProfileParam(model);
+                actionableParams[DEPENDENT_PARAMS.MODEL] = { model };
+                // Add profile index if it exists
+                const profileIndex = getCleanQueryParam(DEPENDENT_PARAMS.PROFILE, 0, 5, true);
+                if (profileIndex !== undefined) {
+                    actionableParams[DEPENDENT_PARAMS.MODEL].profileIndex = profileIndex;
+                }
+
+                readDistanceParam();
             }
         }
     }
 
-    function applyProfileParam(model) {
-        // No model has more than 6 profiles, so maximum index value is 5. However, we must return the model along with
-        // the profile index so that FPG.handleProfileSelection has the correct context. The profile index should be the
-        // absolute value, not the index of a filtered button.
-        const profileIndex = getCleanQueryParam(DEPENDENT_PARAMS.PROFILE, 0, 5, true);
-        if (profileIndex !== undefined) {
-            actionableParams[DEPENDENT_PARAMS.PROFILE] = {model, profileIndex, isParamChange: true};
-            applyDistanceParam();
-        }
-    }
-
-    function applyDistanceParam() {
+    function readDistanceParam() {
         const sectorSlider = document.getElementById('sectorSlider');
         // Allow up to SLIDER_KM_RANGE more kilometres for the trip distance
         const distanceKm = getCleanQueryParam(DEPENDENT_PARAMS.DISTANCEKM, 0, sectorSlider.max * (1 + SLIDER_KM_RANGE), false);
         if (distanceKm !== undefined) {
-            actionableParams[DEPENDENT_PARAMS.DISTANCEKM] = {distanceKm, isParamChange: true};
+            actionableParams[DEPENDENT_PARAMS.DISTANCEKM] = distanceKm;
         }
     }
 
@@ -171,7 +146,7 @@ export function applyQueryParams() {
  * of other query parameters higher up the chain, in order: 'distance' (km of travel), 'profile' (profile index),
  * 'model' (model index), 'sector' (sector km), 'flights' (number of flights), and 'people' (passenger count)
  * 
- * @param {number} paramCount - Number of query parameters to remove, e.g. 2 would remove 'years' and 'distance'
+ * @param {number} paramCount - Number of dependent query parameters to remove, e.g. 2 would remove and 'distance' and 'profile'
  */
 export function removeQueryParams(paramCount) {
     const url = new URL(window.location.href);
