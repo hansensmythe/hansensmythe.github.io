@@ -13,6 +13,7 @@ export const DEPENDENT_PARAMS = {
     PASSENGERS: 'people',
 };
 export const INDEPENDENT_PARAMS = {
+    DEBUG: 'debug',
     YEARS: 'years'
 };
 export const SLIDER_KM_RANGE = 0.50; // Percent higher or lower for kilometre range
@@ -26,16 +27,28 @@ export const FLIGHT_PROFILE_BUTTON_NAME = 'flightProfile';
  */
 export function getValidQueryParams() {
     const params = new URLSearchParams(window.location.search);
+    const isDebug = params.get(INDEPENDENT_PARAMS.DEBUG) === 'true';
 
     // Add each changed parameter to the actionableParams
     const actionableParams = {};
 
     // Set independent parameters
+    readDebugParam();
     readYearsParam();
     // Kick off chain of dependent parameters
     readPassengersParam();
 
+    if (actionableParams[INDEPENDENT_PARAMS.DEBUG]) {
+        console.log(`getValidQueryParams returned ${JSON.stringify(actionableParams)}`);
+    }
+
     return actionableParams;
+
+    function readDebugParam() {
+        if (isDebug) {
+            actionableParams[INDEPENDENT_PARAMS.DEBUG] = isDebug;
+        }
+    }
 
     function readYearsParam() {
         const years = getCleanQueryParam(INDEPENDENT_PARAMS.YEARS, 1, MAXIMUM_YEARS, false);
@@ -131,9 +144,9 @@ export function getValidQueryParams() {
                 // Remove this and all dependent query parameters
                 const paramValues = Object.values(DEPENDENT_PARAMS);
                 const index = paramValues.indexOf(param);
-                removeQueryParams(index);
+                removeQueryParams(index, isDebug);
             } else {
-                removeQueryParam(param);
+                removeQueryParam(param, isDebug);
             }
             return undefined;
         }
@@ -147,13 +160,17 @@ export function getValidQueryParams() {
  * 'model' (model index), 'sector' (sector km), 'flights' (number of flights), and 'people' (passenger count)
  * 
  * @param {number} paramCount - Number of dependent query parameters to remove, e.g. 2 would remove and 'distance' and 'profile'
+ * @param {boolean} isDebug - if true, write a message to the console log
  */
-export function removeQueryParams(paramCount) {
+export function removeQueryParams(paramCount, isDebug) {
     const url = new URL(window.location.href);
     Object.keys(DEPENDENT_PARAMS).forEach((key, index) => {
         // Index: 0 (years), 1 (distance), ... 5 (flights), 6 (people)
         if (paramCount >= index) {
             url.searchParams.delete(DEPENDENT_PARAMS[key]);
+            if (isDebug) {
+                console.log(`removeQueryParams(${paramCount}) deleted ${DEPENDENT_PARAMS[key]}`);
+            }
         }
     });
     window.history.replaceState({}, '', url.toString());
@@ -163,10 +180,14 @@ export function removeQueryParams(paramCount) {
  * Remove a single query parameter from the URL
  * 
  * @param {string} paramKey - The string used to identify the parameter in the URL query, e.g. 'years'
+ * @param {boolean} isDebug - if true, write a message to the console log
  */
-function removeQueryParam(paramKey) {
+function removeQueryParam(paramKey, isDebug) {
     const url = new URL(window.location.href);
     url.searchParams.delete(paramKey);
+    if (isDebug) {
+        console.log(`removeQueryParam deleted ${paramKey}`);
+    }
     window.history.replaceState({}, '', url.toString());
 }
 
@@ -175,47 +196,52 @@ function removeQueryParam(paramKey) {
  * 
  * @param {string} key - query parameter name, e.g. 's' for sector in kilometres
  * @param {string} value - value string matching parameter, e.g. '2500'
+ * @param {boolean} isDebug - if true, write a message to the console log
  */
-function setQueryParam(key, value) {
+function setQueryParam(key, value, isDebug) {
     // Parse the current URL
     const url = new URL(window.location);
 
     // Set or update the query parameter
     url.searchParams.set(key, value);
 
+    if (isDebug) {
+        console.log(`setQueryParam set ${key}=${value}`);
+    }
+
     // Update the browser URL without reloading
     window.history.replaceState({}, '', url.toString());
     // Use pushState if you want to preserve history, or replaceState if you want to replace the current entry
 }
 
-export function setPassengerCountParam(passengerCount) {
-    setQueryParam(DEPENDENT_PARAMS.PASSENGERS, passengerCount);
+export function setPassengerCountParam(passengerCount, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.PASSENGERS, passengerCount, isDebug);
 }
 
-export function setTripTypeParam(oneOrTwoWay) {
-    setQueryParam(DEPENDENT_PARAMS.TRIPTYPE, oneOrTwoWay);
+export function setTripTypeParam(oneOrTwoWay, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.TRIPTYPE, oneOrTwoWay, isDebug);
 }
 
-export function setTripCountParam(tripCount) {
-    setQueryParam(DEPENDENT_PARAMS.TRIPS, tripCount);
+export function setTripCountParam(tripCount, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.TRIPS, tripCount, isDebug);
 }
 
-export function setSectorKmParam(sectorKm) {
-    setQueryParam(DEPENDENT_PARAMS.SECTORKM, sectorKm);
+export function setSectorKmParam(sectorKm, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.SECTORKM, sectorKm, isDebug);
 }
 
-export function setProfileParam(profileIndex) {
-    setQueryParam(DEPENDENT_PARAMS.PROFILE, profileIndex);
+export function setProfileParam(profileIndex, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.PROFILE, profileIndex, isDebug);
 }
 
-export function setModelParam(modelIndex) {
-    setQueryParam(DEPENDENT_PARAMS.MODEL, modelIndex);
+export function setModelParam(modelIndex, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.MODEL, modelIndex, isDebug);
 }
 
-export function setDistanceKmParam(distanceKm) {
-    setQueryParam(DEPENDENT_PARAMS.DISTANCEKM, distanceKm);
+export function setDistanceKmParam(distanceKm, isDebug) {
+    setQueryParam(DEPENDENT_PARAMS.DISTANCEKM, distanceKm, isDebug);
 }
 
-export function setYearsParam(years) {
-    setQueryParam(INDEPENDENT_PARAMS.YEARS, years);
+export function setYearsParam(years, isDebug) {
+    setQueryParam(INDEPENDENT_PARAMS.YEARS, years, isDebug);
 }

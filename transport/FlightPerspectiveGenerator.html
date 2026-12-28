@@ -162,7 +162,7 @@
 
         <fieldset id="whatSector">
             <legend>Roughly how long a trip are you taking? (Change the value to update the list of matching aircraft.)</legend>
-            <input type="range" id="sectorSlider" step="10"></input><span id="sectorDisplay">? km</span>
+            <input type="range" id="sectorSlider" step="10" min="0" max="15000"></input><span id="sectorDisplay">sector</span>
         </fieldset>
 
         <fieldset id="aircraftMatches">
@@ -186,7 +186,7 @@
 
         <fieldset id="howManyYears">
             <legend>How many years into the future do you want to model?<legend>
-            <input type="range" id="yearsSlider" step="10" min="10" value="1000"></input><span id="yearsDisplay">1000</span> years
+            <input type="range" id="yearsSlider" step="10" min="10" value="5000"></input><span id="yearsDisplay">5000</span> years
         </fieldset>
 
         <div id="seatsDiv" class="chartDiv">

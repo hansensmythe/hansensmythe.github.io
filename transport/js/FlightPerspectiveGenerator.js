@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', initialize);
 window.addEventListener('load', handleQueryParameters);
 
-import { MODELS, KM_PLUS_MINUS } from './publicFlightsData.js';
+import { MODELS } from './publicFlightsData.js';
 import {
     MJ_PER_HIROSHIMA,
     MJ_PER_KG_JET_FUEL,
@@ -44,45 +44,28 @@ const TRIP_TYPES = {
     'oneway': 1,
     'return': 2
 };
+const SECTOR_RANGES = [
+    { name: 'Commuter', min: 0, max: 751},
+    { name: 'Regional', min: 752, max: 1584},
+    { name: 'Short Haul', min: 1585, max: 2722},
+    { name: 'Medium Haul', min: 2723, max: 7455},
+    { name: 'Long Haul', min: 7456, max: Number.MAX_SAFE_INTEGER},
+];
 
 // Define global document elements populated once DOMContentLoaded fires loadSelectors
 let seatsChart = null;
 let flightChart = null;
 let prm = null;
-
-/**
- * Utility function to set rounded values in sliders at initialization
- * 
- * @param {number} num 
- * @returns {number} rounded to nearest 10
- */
-function roundToNearest10(num) {
-    return Math.round(num / 10) * 10;
-}
-
-/**
- * The target has come from a control on the web page, and sometimes turns up as a string, so we
- * sanitize the input before calculating the minimum and maximum.
- * 
- * @param {number} target - The value in the middle of the range
- * @param {number} plusMinus - The factor to add to or subtract from the target
- * @returns {object} containing min and max values above and below the target
- */
-function getRange(target, plusMinus) {
-    const numericTarget = parseInt(target);
-    let min = numericTarget - plusMinus;
-    if (min < 0) {
-        min = 0;
-    }
-    const max = numericTarget + plusMinus;
-    return {
-        min, max
-    };
-}
+let isDebug = false;
 
 function getSectorRangeString(targetKilometres) {
-    const sectorRange = getRange(targetKilometres, KM_PLUS_MINUS);
-    return `from ${sectorRange.min} to ${sectorRange.max} km`;
+    return SECTOR_RANGES.find(sector => sector.min <= targetKilometres && sector.max >= targetKilometres).name;
+}
+
+function logIfDebug(msg, opt) {
+    if (isDebug) {
+        console.log(msg, opt);
+    }
 }
 
 /**
@@ -91,6 +74,7 @@ function getSectorRangeString(targetKilometres) {
  * populates various static elements, and kicks off a default profile display for default size and sector.
  */
 function initialize() {
+    isDebug = new URLSearchParams(window.location.search).get(INDEPENDENT_PARAMS.DEBUG) === 'true';
     // Get pulse response model to be used (or modified) to generate charts
     prm = getDefaultPulseResponseModel();
     // Listen for changes to all page elements
@@ -110,17 +94,13 @@ function initialize() {
     hideChartElements(true);
     hideModelControls(true);
 
-    const minKilometres = roundToNearest10(Math.min(...MODELS.map(model => model.getMinimumKilometres())));
-    const maxKilometres = roundToNearest10(Math.max(...MODELS.map(model => model.getMaximumKilometres())));
     const sectorSlider = document.getElementById('sectorSlider');
-    sectorSlider.min = minKilometres;
-    sectorSlider.max = maxKilometres;
     sectorSlider.defaultValue = DEFAULT_SECTOR_KM;
     const sectorDisplay = document.getElementById('sectorDisplay');
     sectorDisplay.textContent = getSectorRangeString(sectorSlider.value);
 
     // Load the aircraft models that match the defaults
-    replaceModelButtons(sectorSlider.value);
+    replaceModelButtons(sectorSlider.value, isDebug);
 }
 
 /**
@@ -141,21 +121,25 @@ function handleQueryParameters() {
             // Pass the query param value into the selector
             const select = document.getElementById('passengerCountSelector');
             select.value = passengerCount;
+            logIfDebug(`Updated passenger count control from query parameter: ${passengerCount}`);
             handlePassengerCountChange();
         },
         [DEPENDENT_PARAMS.TRIPTYPE]: function(tripType) {
             const matchingRadioId = tripType == 2 ? 'return' : 'oneway';
             document.querySelector(`input[name="oneOrTwoWay"][value="${matchingRadioId}"]`).checked = true;
+            logIfDebug(`Updated trip type control from query parameter: ${tripType}`);
             handleTripTypeChange();
         },
         [DEPENDENT_PARAMS.TRIPS]: function(tripCount) {
             const select = document.getElementById('tripCountSelector');
             select.value = tripCount;
+            logIfDebug(`Updated trip count control from query parameter: ${tripCount}`);
             handleTripCountChange();
         },
         [DEPENDENT_PARAMS.SECTORKM]: function(sectorKm) {
             const sectorSlider = document.getElementById('sectorSlider');
             sectorSlider.value = sectorKm;
+            logIfDebug(`Updated sector control from query parameter: ${sectorKm} km`);
             handleSectorChange();
         },
         [DEPENDENT_PARAMS.MODEL]: function({ model, profileIndex }) {
@@ -163,26 +147,39 @@ function handleQueryParameters() {
             const selectedModelButton = document.querySelector(`input[name="${MODEL_BUTTON_NAME}"][value="${model.name}"]`);
             if (selectedModelButton) {
                 selectedModelButton.checked = true;
+                logIfDebug(`Checked model button from query parameter: ${model.name}`);
             }
             // handleModelSelection will repopulate profile buttons and select the default first one
-            handleModelSelection(model);
-            
-            if (profileIndex != undefined) {
+            if (handleModelSelection(model) && profileIndex != undefined) {
                 // Check corresponding profile button
                 const selectedProfile = model.flightProfiles[profileIndex];
-                document.querySelector(`input[name="${FLIGHT_PROFILE_BUTTON_NAME}"][value="${selectedProfile.name}"]`).checked = true;
-                handleProfileSelection(model, profileIndex);
+                if (selectedProfile) {
+                    const matchingButton = document.querySelector(`input[name="${FLIGHT_PROFILE_BUTTON_NAME}"][value="${selectedProfile.name}"]`);
+                    if (matchingButton) {
+                        matchingButton.checked = true;
+                        logIfDebug(`Checked profile button ${selectedProfile.name} from query parameter: ${profileIndex}`);
+                        handleProfileSelection(model, profileIndex);
+                    } else {
+                        // May happen if URL sector does not match URL model
+                        logIfDebug(`Failed to find button matching selected ${model.name} profile ${selectedProfile.name}`);
+                    }
+                } else {
+                    // Should never happen
+                    logIfDebug(`Failed to find profile for model ${model.name} matching index ${profileIndex}`);
+                }
             }
         },
         [DEPENDENT_PARAMS.DISTANCEKM]: function(distanceKm) {
             const distanceRange = document.getElementById('distanceSlider');
             distanceRange.value = distanceKm;
+            logIfDebug(`Updated distance range control from query parameter: ${distanceKm}`);
             handleDistanceChange(distanceKm);
             writeData();
         },
         [INDEPENDENT_PARAMS.YEARS]: function(years) {
             const yearsRange = document.getElementById('yearsSlider');
             yearsRange.value = years;
+            logIfDebug(`Updated years control from query parameter: ${years}`);
             handleYearsChange(years);
             writeData();
         }
@@ -328,8 +325,6 @@ function handleTripTypeChange() {
  * Used by applyQueryParams and handleChangeEvent to display the sector and aircraft page elements.
  */
 function handleTripCountChange() {
-    // Since the sector has a default value, it too should be added to the query params
-    setSectorKmParam(getIntegerElementValue('sectorSlider'));
     // If it isn't already displayed, show the next sector
     showElement('whatSector');
     showElement('aircraftMatches');
@@ -345,56 +340,76 @@ function handleChangeEvent(event) {
     // For radio buttons we can use the 'name' attribute to recognize the event, because each button has a different ID.
     // However, dropdowns and sliders don't have or need a 'name' because their 'id' works to identify them.
     if (event.target.id == 'passengerCountSelector') {
+        logIfDebug(`handleChangeEvent passenger count=${event.target.value}`);
         if (event.target.value == 0) {
             // Reset everything
-            removeQueryParams(8);
+            removeQueryParams(8, isDebug);
             hideQuestionElements(8);
             hideChartElements(true);
         } else {
             // Add or update the param in the URL
-            setPassengerCountParam(event.target.value);
+            setPassengerCountParam(event.target.value, isDebug);
             handlePassengerCountChange();
             // And just in case we're modifying a flight that's already displayed:
             writeData();
         }
     } else if (event.target.name == TRIP_TYPE_BUTTON_NAME) {
+        logIfDebug(`handleChangeEvent trip type=${event.target.value}`);
         // Add or update the param in the URL
-        setTripTypeParam(TRIP_TYPES[event.target.value]);
+        setTripTypeParam(TRIP_TYPES[event.target.value], isDebug);
         handleTripTypeChange(event.target.value);
         writeData();
     } else if (event.target.id == 'tripCountSelector') {
+        logIfDebug(`handleChangeEvent trip count=${event.target.value}`);
         if (event.target.value == 0) {
             // Remove this and its dependent parameters
-            removeQueryParams(6);
+            removeQueryParams(6, isDebug);
             // Reset everything but this question
             hideQuestionElements(6);
             hideChartElements(true);
         } else {
             // Add or update the param in the URL
-            setTripCountParam(event.target.value);
+            setTripCountParam(event.target.value, isDebug);
             handleTripCountChange();
             // And just in case we're modifying a flight that's already displayed:
             writeData();
         }
+    } else if (event.target.id == 'sectorSlider') {
+        logIfDebug(`handleChangeEvent sectorKm=${event.target.value}`);
+        // We will have updated the model buttons and sectorDisplay in handleInputEvent. Now that we have a new stable value,
+        // update the page elements' visibility and update the query parameters to match
+        showElement('aircraftMatches');
+        hideElement('selectedAircraft');
+        hideQuestionElements(4);
+        // Remove model, profile, and distance query params, as the model list has just been changed
+        removeQueryParams(2, isDebug);
+        // Add or update the param in the URL
+        setSectorKmParam(event.target.value, isDebug);
+        // No point calling replaceProfileButtons because we just hid that element
+        hideChartElements(true);
     } else if (event.target.name == FLIGHT_PROFILE_BUTTON_NAME) {
+        logIfDebug(`handleChangeEvent flight profile=${event.target.value}`);
         const modelName = getSelectedButtonValue(MODEL_BUTTON_NAME);
         if (modelName) {
             const model = findSelectedModel(modelName);
             const profileIndex = model.getProfileIndexFromName(event.target.value);
             // Add or update the param in the URL
-            setProfileParam(profileIndex);
+            setProfileParam(profileIndex, isDebug);
             handleProfileSelection(model, profileIndex);
             writeData();
         }
     } else if (event.target.id == 'distanceSlider') {
+        logIfDebug(`handleChangeEvent distance=${event.target.value}`);
         // Add or update the param in the URL
-        setDistanceKmParam(event.target.value);
+        setDistanceKmParam(event.target.value, isDebug);
         writeData();
     } else if (event.target.id == 'yearsSlider') {
+        logIfDebug(`handleChangeEvent years=${event.target.value}`);
         // Add or update the param in the URL
-        setYearsParam(event.target.value);
+        setYearsParam(event.target.value, isDebug);
         writeData();
     } else if (event.target.id == 'enableModelControls') {
+        logIfDebug(`handleChangeEvent model controls=${event.target.value}`);
         hideModelControls(!event.target.checked);
     } else if (event.target.id == 'biosphereFraction' ||
         event.target.id == 'geologicalFraction' ||
@@ -403,6 +418,7 @@ function handleChangeEvent(event) {
         event.target.id == 'geologicalYears' ||
         event.target.id == 'radiativeForcing' ||
         event.target.id == 'carbonIntensity') {
+        logIfDebug(`handleChangeEvent model control ${event.target.id}=${event.target.value}`);
         writeData();
     }
 }
@@ -411,6 +427,7 @@ function handleChangeEvent(event) {
  * Used by applyQueryParams and handleClickEvent to update model and profile lists.
  * 
  * @param {object} model - The selected model
+ * @returns {boolean} true if a matching model button was found and selected, otherwise false
  */
 function handleModelSelection(model) {
     // This section must occur after handleSectorChange has replaced the model buttons 
@@ -426,10 +443,16 @@ function handleModelSelection(model) {
         showElement('flightProfiles');
         showElement('whatDistance');
         showElement('howManyYears');
-        replaceProfileButtons(model);
+        replaceProfileButtons(model, isDebug);
         // Recalculate using the default first flight profile
         recalculateProfile(model.flightProfiles[0]);
+    } else {
+        logIfDebug(`handleChangeEvent ${event.target.id || event.target.name}=${event.target.value}`);
+        // Remove model, profile, and distance query params, as the model list has been changed
+        removeQueryParams(2, isDebug);
     }
+
+    return !!selectedModelButton;
 }
 
 /**
@@ -469,6 +492,7 @@ function handleYearsChange(years) {
 
 function handleClickEvent(event) {
     if (event.target.id == 'tripCountSelector') {
+        logIfDebug(`handleClickEvent ${event.target.id || event.target.name}=${event.target.value}`);
         // The flight count has been clicked but has not changed. Count it as a selection
         if (event.target.value == 0) {
             // Reset everything but this question
@@ -479,6 +503,7 @@ function handleClickEvent(event) {
             hideElement('selectedAircraft');
         }
     } else if (event.target.name == MODEL_BUTTON_NAME) {
+        logIfDebug(`handleClickEvent ${event.target.id || event.target.name}=${event.target.value}`);
         // This is a click event rather than a change event so that the following scenario is handled:
         // - user selects people, number of flights, trip length, aircraft
         // - user then selects 0 flights, then 1 flight so that aircraftMatches is hidden, then clicks sectorSlider
@@ -487,12 +512,13 @@ function handleClickEvent(event) {
         // Look up the model matching the target name.
         const selectedModel = findSelectedModel(event.target.value);
         // Add or update the absolute index of the selected model in the URL
-        setModelParam(findSelectedModelIndex(selectedModel.name));
+        setModelParam(findSelectedModelIndex(selectedModel.name), isDebug);
         // Update the profiles and change page element visibility accordingly
-        handleModelSelection(selectedModel);
-        // Since model has changed, use the first profile
-        setProfileParam(0);
-        writeData();
+        if (handleModelSelection(selectedModel)) {
+            // Since model has changed, use the first profile
+            setProfileParam(0, isDebug);
+            writeData();
+        }
     }
 }
 
@@ -505,14 +531,7 @@ function handleSectorChange() {
     const sectorDisplay = document.getElementById('sectorDisplay');
     sectorDisplay.textContent = getSectorRangeString(targetKilometres);
 
-    replaceModelButtons(targetKilometres);
-    showElement('aircraftMatches');
-    hideElement('selectedAircraft');
-    hideQuestionElements(4);
-    // Remove model, profile, and distance query params, as the model list has just been changed
-    removeQueryParams(2);
-    // No point calling replaceProfileButtons because we just hid that element
-    hideChartElements(true);
+    replaceModelButtons(targetKilometres, isDebug);
 }
 
 /**
@@ -522,39 +541,47 @@ function handleSectorChange() {
  */
 function handleInputEvent(event) {
     if (event.target.id == 'sectorSlider') {
-        // Add or update the param in the URL
-        setSectorKmParam(event.target.value);
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         handleSectorChange();
     } else if (event.target.id == 'distanceSlider') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         handleDistanceChange(event.target.value);
-        setDistanceKmParam(event.target.value);
+        setDistanceKmParam(event.target.value, isDebug);
         // Don't bother to writeData here - we're only updating the display.
         // However, we do writeData when handling distanceSlider in handleChangeEvent.
     } else if (event.target.id == 'yearsSlider') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         handleYearsChange(event.target.value);
         // Don't bother to writeData here - we're only updating the display.
         // However, we do writeData when handling yearsSlider in handleChangeEvent.
     } else if (event.target.id == 'radiativeForcing') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         const radiativeForcingDisplay = document.getElementById('radiativeForcingDisplay');
         radiativeForcingDisplay.textContent = event.target.value;
         prm.setRadiativeForcingDays(event.target.value);
     } else if (event.target.id == 'carbonIntensity') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         const carbonIntensityDisplay = document.getElementById('carbonIntensityDisplay');
         carbonIntensityDisplay.textContent = event.target.value;
         prm.setKgCO2ePerMJ(event.target.value);
     } else if (event.target.id == 'biosphereFraction') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         prm.setBiosphereFraction(parseFloat(event.target.value));
         updateFractionDisplays();
     } else if (event.target.id == 'geologicalFraction') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         prm.setGeologicalFraction(parseFloat(event.target.value));
         updateFractionDisplays();
     } else if (event.target.id == 'biosphereYears') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         prm.setBiosphereAnnualReduction(parseFloat(event.target.value));
         document.getElementById('biosphereYearsDisplay').textContent = event.target.value;
     } else if (event.target.id == 'deepOceanYears') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         prm.setDeepOceanAnnualReduction(parseFloat(event.target.value));
         document.getElementById('deepOceanYearsDisplay').textContent = event.target.value;
     } else if (event.target.id == 'geologicalYears') {
+        logIfDebug(`handleInputEvent ${event.target.id || event.target.name}=${event.target.value}`);
         prm.setGeologicalAnnualReduction(parseFloat(event.target.value));
         document.getElementById('geologicalYearsDisplay').textContent = event.target.value;
     }
@@ -582,7 +609,13 @@ function recalculateProfile(selectedProfile) {
     distanceSlider.max = max.toFixed(0);
     distanceSlider.value = selectedProfile.kilometres;
     handleDistanceChange(selectedProfile.kilometres);
-    setDistanceKmParam(selectedProfile.kilometres);
+    setDistanceKmParam(selectedProfile.kilometres, isDebug);
+    // Update the sector param and slider, to handle choosing a profile in a different sector than was initially set
+    setSectorKmParam(selectedProfile.kilometres, isDebug);
+    const sectorSlider = document.getElementById('sectorSlider');
+    sectorSlider.value = selectedProfile.kilometres;
+    const sectorDisplay = document.getElementById('sectorDisplay');
+    sectorDisplay.textContent = getSectorRangeString(sectorSlider.value);
 }
 
 /**

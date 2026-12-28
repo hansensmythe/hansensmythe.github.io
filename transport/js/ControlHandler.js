@@ -90,10 +90,14 @@ function replaceButtons(divId, buttonName, optionStrings, isFirstItemChecked) {
  * Given a sector in kilometres, populate the model buttons with appropriate models for that sector.
  * 
  * @param {number} targetKilometres - Sector kilometres used to filter model names
+ * @param {boolean} isDebug - if true, write a message to the console log
  */
-export function replaceModelButtons(targetKilometres) {
+export function replaceModelButtons(targetKilometres, isDebug) {
     const filteredModels = MODELS.filter((model) => model.hasMatchingSector(targetKilometres));
-    const filteredModelNames = filteredModels.map(filteredModel => filteredModel.name);    
+    const filteredModelNames = filteredModels.map(filteredModel => filteredModel.name);  
+    if (isDebug) {
+        console.log(`replaceModelButtons(${targetKilometres}) found matching sectors:`, filteredModelNames);
+    }
     replaceButtons('modelButtonDiv', MODEL_BUTTON_NAME, filteredModelNames, false);
 }
 
@@ -101,10 +105,14 @@ export function replaceModelButtons(targetKilometres) {
  * Given a model, populate the profile buttons with that model's profiles
  * 
  * @param {Model} model - Selected aircraft model
+ * @param {boolean} isDebug - if true, write a message to the console log
  */
-export function replaceProfileButtons(model) {
+export function replaceProfileButtons(model, isDebug) {
     if (model) {
-        const profileNames = model.flightProfiles.map(({ name }) => name);
+        const profileNames = model.flightProfiles.map(({ name }) => name); 
+        if (isDebug) {
+            console.log(`replaceProfileButtons(${model.name}) found profiles:`, profileNames);
+        }
         replaceButtons('flightButtonDiv', FLIGHT_PROFILE_BUTTON_NAME, profileNames, true);
     }
 }

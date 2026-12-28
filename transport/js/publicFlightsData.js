@@ -4,7 +4,7 @@
 
 // How wide should our filtering be?
 export const SEATS_PLUS_MINUS = 50;
-export const KM_PLUS_MINUS = 1000;
+export const KM_PLUS_MINUS = 500;
 
 /**
  * The Model is used to filter the list of possible models
@@ -44,16 +44,6 @@ class Model {
         // Return only those profile names within range of the targetKilometres
         // Used when displaying filtered results from a change in sector range
         const matchingProfiles = this.flightProfiles.filter(profile => profile.hasKmInRange(targetKilometres));
-        return matchingProfiles.map(profile => profile.name);
-    }
-    // Used by handleAircraftSizeChange
-    hasMatchingSeats(targetSeats) {
-       return this.flightProfiles.some(profile => profile.hasSeatsInRange(targetSeats));;
-    }
-    getMatchingAircraftSizeProfileNames(targetSeats) {
-        // Return only those profile names within range of the targetSeats
-        // Used when displaying filtered results from a change in size of aircraft
-        const matchingProfiles = this.flightProfiles.filter(profile => profile.hasSeatsInRange(targetSeats));
         return matchingProfiles.map(profile => profile.name);
     }
     // Functions to help define overall minimum and maximum values for sliders
