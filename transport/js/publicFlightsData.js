@@ -3,8 +3,7 @@
 */
 
 // How wide should our filtering be?
-export const SEATS_PLUS_MINUS = 50;
-export const KM_PLUS_MINUS = 500;
+export const KM_PLUS_MINUS = 1000;
 
 /**
  * The Model is used to filter the list of possible models
@@ -19,10 +18,6 @@ class Model {
         this.name = name;
         this.flightProfiles = flightProfiles;
     }
-    getProfileNames() {
-        // Used when populating flight profile buttons for an aircraft model search (displays all profiles for model)
-        return this.flightProfiles.map(profile => profile.name);
-    }
     getProfileFromName(profileName) {
         // Used when getting the flight profile from the name in the button
         return this.flightProfiles.find(profile => profile.name == profileName);
@@ -30,38 +25,8 @@ class Model {
     getProfileIndexFromName(profileName) {
         return this.flightProfiles.findIndex(profile => profile.name == profileName);
     }
-    hasMatchingSectorAndSeats(targetKilometres, targetSeats) {
-        return this.flightProfiles.some(profile => profile.hasKmAndSeatsInRange(targetKilometres, targetSeats));
-    }
-    getMatchingProfileNames(targetKilometres, targetSeats) {
-        const matchingProfiles = this.flightProfiles.filter(profile => profile.hasKmAndSeatsInRange(targetKilometres, targetSeats));
-        return matchingProfiles.map(profile => profile.name);
-    }
     hasMatchingSector(targetKilometres) {
         return this.flightProfiles.some(profile => profile.hasKmInRange(targetKilometres));
-    }
-    getMatchingSectorProfileNames(targetKilometres) {
-        // Return only those profile names within range of the targetKilometres
-        // Used when displaying filtered results from a change in sector range
-        const matchingProfiles = this.flightProfiles.filter(profile => profile.hasKmInRange(targetKilometres));
-        return matchingProfiles.map(profile => profile.name);
-    }
-    // Functions to help define overall minimum and maximum values for sliders
-    getMinimumSeats() {
-        const seats = this.flightProfiles.map(flightProfile => flightProfile.seats);
-        return Math.min(...seats);
-    }
-    getMaximumSeats() {
-        const seats = this.flightProfiles.map(flightProfile => flightProfile.seats);
-        return Math.max(...seats);
-    }
-    getMinimumKilometres() {
-        const km = this.flightProfiles.map(flightProfile => flightProfile.kilometres);
-        return Math.min(...km);
-    }
-    getMaximumKilometres() {
-        const km = this.flightProfiles.map(flightProfile => flightProfile.kilometres);
-        return Math.max(...km);
     }
 }
 /**
@@ -77,19 +42,11 @@ class FlightProfile {
         this.seats = seats;
         this.kilometres = kilometres;
         this.burn = burn;
-        this.minSeats = seats - SEATS_PLUS_MINUS;
-        this.maxSeats = seats + SEATS_PLUS_MINUS;
         this.minKilometres = kilometres - KM_PLUS_MINUS;
         this.maxKilometres = kilometres + KM_PLUS_MINUS;
     }
-    hasSeatsInRange(targetSeats) {
-        return this.minSeats <= targetSeats && this.maxSeats >= targetSeats;
-    }
     hasKmInRange(targetKilometres) {
         return this.minKilometres <= targetKilometres && this.maxKilometres >= targetKilometres;
-    }
-    hasKmAndSeatsInRange(targetKilometres, targetSeats) {
-        return this.hasKmInRange(targetKilometres) && this.hasSeatsInRange(targetSeats);
     }
 }
 

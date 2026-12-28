@@ -37,7 +37,6 @@ import {
 } from './ControlHandler.js'
 
 // Control constants
-const DEFAULT_SECTOR_KM = 10000;
 const TRIP_TYPE_BUTTON_NAME = 'oneOrTwoWay';
 // Map between query param integer value and tripType button value
 const TRIP_TYPES = {
@@ -93,14 +92,6 @@ function initialize() {
     hideQuestionElements(8);
     hideChartElements(true);
     hideModelControls(true);
-
-    const sectorSlider = document.getElementById('sectorSlider');
-    sectorSlider.defaultValue = DEFAULT_SECTOR_KM;
-    const sectorDisplay = document.getElementById('sectorDisplay');
-    sectorDisplay.textContent = getSectorRangeString(sectorSlider.value);
-
-    // Load the aircraft models that match the defaults
-    replaceModelButtons(sectorSlider.value, isDebug);
 }
 
 /**
@@ -140,6 +131,7 @@ function handleQueryParameters() {
             const sectorSlider = document.getElementById('sectorSlider');
             sectorSlider.value = sectorKm;
             logIfDebug(`Updated sector control from query parameter: ${sectorKm} km`);
+            // Update the sector display, then load the aircraft models that match the query parameter or default value
             handleSectorChange();
         },
         [DEPENDENT_PARAMS.MODEL]: function({ model, profileIndex }) {
@@ -173,7 +165,16 @@ function handleQueryParameters() {
             const distanceRange = document.getElementById('distanceSlider');
             distanceRange.value = distanceKm;
             logIfDebug(`Updated distance range control from query parameter: ${distanceKm}`);
+            // An explicit distance should now override any previous recalculateProfile that set sector and distance from profile km
+            const sectorDisplay = document.getElementById('sectorDisplay');
+            sectorDisplay.textContent = getSectorRangeString(distanceKm);
+            setSectorKmParam(distanceKm);
+            // recalculateProfile etc. may have overwritten the original distance param when loading model and profile.
+            // Return the value to its original state
+            setDistanceKmParam(distanceKm);
             handleDistanceChange(distanceKm);
+            // Update the sector display to match the distanceKm
+            overrideSectorKm(distanceKm);
             writeData();
         },
         [INDEPENDENT_PARAMS.YEARS]: function(years) {
@@ -492,7 +493,7 @@ function handleYearsChange(years) {
 
 function handleClickEvent(event) {
     if (event.target.id == 'tripCountSelector') {
-        logIfDebug(`handleClickEvent ${event.target.id || event.target.name}=${event.target.value}`);
+        logIfDebug(`handleClickEvent trip count=${event.target.value}`);
         // The flight count has been clicked but has not changed. Count it as a selection
         if (event.target.value == 0) {
             // Reset everything but this question
@@ -503,7 +504,7 @@ function handleClickEvent(event) {
             hideElement('selectedAircraft');
         }
     } else if (event.target.name == MODEL_BUTTON_NAME) {
-        logIfDebug(`handleClickEvent ${event.target.id || event.target.name}=${event.target.value}`);
+        logIfDebug(`handleClickEvent model=${event.target.value}`);
         // This is a click event rather than a change event so that the following scenario is handled:
         // - user selects people, number of flights, trip length, aircraft
         // - user then selects 0 flights, then 1 flight so that aircraftMatches is hidden, then clicks sectorSlider
@@ -590,6 +591,21 @@ function handleInputEvent(event) {
 }
 
 /**
+ * Override the sector km when an explicit test distanceKm was set
+ * 
+ * @param {number} distanceKm - number of kilometres to use for this test data
+ */
+function overrideSectorKm(distanceKm) {
+    // Update the sector param and slider, to handle choosing a profile in a different sector than was initially set
+    setSectorKmParam(distanceKm, isDebug);
+    const sectorSlider = document.getElementById('sectorSlider');
+    sectorSlider.value = distanceKm;
+    const sectorDisplay = document.getElementById('sectorDisplay');
+    sectorDisplay.textContent = getSectorRangeString(distanceKm);
+    logIfDebug(`overrideSectorKm(${distanceKm}) updated sector slider and display`);
+}
+
+/**
  * Called when a model or flight configuration is changed. Recalculates the distance using default kilometres
  * for the selected profile, displays chart elements, then redisplays all the new data.
  * 
@@ -598,6 +614,7 @@ function handleInputEvent(event) {
 function recalculateProfile(selectedProfile) {
     // Reenable optional controls
     hideChartElements(false);
+    logIfDebug(`recalculateProfile(${JSON.stringify(selectedProfile)})`);
 
     // Recalculating the profile requires setting the distance slider's initial value and range.
     // If the user moves the slider, the min and max won't change, but we'll need to recalculate all the distance-related values.
@@ -611,11 +628,7 @@ function recalculateProfile(selectedProfile) {
     handleDistanceChange(selectedProfile.kilometres);
     setDistanceKmParam(selectedProfile.kilometres, isDebug);
     // Update the sector param and slider, to handle choosing a profile in a different sector than was initially set
-    setSectorKmParam(selectedProfile.kilometres, isDebug);
-    const sectorSlider = document.getElementById('sectorSlider');
-    sectorSlider.value = selectedProfile.kilometres;
-    const sectorDisplay = document.getElementById('sectorDisplay');
-    sectorDisplay.textContent = getSectorRangeString(sectorSlider.value);
+    overrideSectorKm(selectedProfile.kilometres);
 }
 
 /**

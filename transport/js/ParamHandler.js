@@ -1,8 +1,10 @@
 import { MODELS } from './publicFlightsData.js';
 
 export const MAXIMUM_PASSENGERS = 10;
+const DEFAULT_TRIPS = 1;
 export const MAXIMUM_TRIPS = 50;
 export const MAXIMUM_YEARS = 10000;
+const DEFAULT_SECTOR_KM = 10000;
 export const DEPENDENT_PARAMS = {
     DISTANCEKM: 'distance',
     PROFILE: 'profile',
@@ -19,6 +21,12 @@ export const INDEPENDENT_PARAMS = {
 export const SLIDER_KM_RANGE = 0.50; // Percent higher or lower for kilometre range
 export const MODEL_BUTTON_NAME = 'model';
 export const FLIGHT_PROFILE_BUTTON_NAME = 'flightProfile';
+
+function logIfDebug(isDebug, msg, opt) {
+    if (isDebug) {
+        console.log(msg, opt);
+    }
+}
 
 /**
  * Called by FlightPerspectiveGenerator to read, validate, and return query parameters or associated objects such as model
@@ -38,9 +46,7 @@ export function getValidQueryParams() {
     // Kick off chain of dependent parameters
     readPassengersParam();
 
-    if (actionableParams[INDEPENDENT_PARAMS.DEBUG]) {
-        console.log(`getValidQueryParams returned ${JSON.stringify(actionableParams)}`);
-    }
+    logIfDebug(actionableParams[INDEPENDENT_PARAMS.DEBUG], `getValidQueryParams returned ${JSON.stringify(actionableParams)}`);
 
     return actionableParams;
 
@@ -75,13 +81,16 @@ export function getValidQueryParams() {
     }
 
     function readTripCountParam() {
-        const tripCount = getCleanQueryParam(DEPENDENT_PARAMS.TRIPS, 0, MAXIMUM_TRIPS, true);
-        if (tripCount !== undefined) {
-            // Only proceed to sector selection if tripCount > 0
-            if (tripCount > 0) {
-                actionableParams[DEPENDENT_PARAMS.TRIPS] = tripCount;
-                readSectorParam();
-            }
+        const tripCount = getCleanQueryParam(DEPENDENT_PARAMS.TRIPS, 0, MAXIMUM_TRIPS, false);
+        if (tripCount > 0) {
+            actionableParams[DEPENDENT_PARAMS.TRIPS] = tripCount;
+            readSectorParam();
+        } else {
+            // Apply default 1 trip
+            actionableParams[DEPENDENT_PARAMS.TRIPS] = DEFAULT_TRIPS;
+            // Trip count if present at all had been deleted as invalid. Add the default value
+            setTripCountParam(DEFAULT_TRIPS);
+            readSectorParam();
         }
     }
 
@@ -93,6 +102,9 @@ export function getValidQueryParams() {
         if (sectorKm) {
             actionableParams[DEPENDENT_PARAMS.SECTORKM] = sectorKm;
             readModelAndProfileParam();
+        } else {
+            // Use default sector but take no further action - model and profile can't be reliably mapped to buttons
+            actionableParams[DEPENDENT_PARAMS.SECTORKM] = DEFAULT_SECTOR_KM;
         }
     }
 
@@ -140,11 +152,12 @@ export function getValidQueryParams() {
     function getCleanQueryParam(param, minValue, maxValue, isCascadeDelete) {
         const value = parseInt(params.get(param), 10);
         if (isNaN(value) || value < minValue || value > maxValue) {
+            logIfDebug(isDebug, isNaN(value) ?
+                 `getCleanQueryParam found no value for query parameter ${param}` :
+                 `getCleanQueryParam found value ${value} for query parameter ${param} was not between ${minValue} and ${maxValue}`);
             if (isCascadeDelete) {
                 // Remove this and all dependent query parameters
-                const paramValues = Object.values(DEPENDENT_PARAMS);
-                const index = paramValues.indexOf(param);
-                removeQueryParams(index, isDebug);
+                removeQueryParams(param, isDebug);
             } else {
                 removeQueryParam(param, isDebug);
             }
@@ -159,17 +172,19 @@ export function getValidQueryParams() {
  * of other query parameters higher up the chain, in order: 'distance' (km of travel), 'profile' (profile index),
  * 'model' (model index), 'sector' (sector km), 'flights' (number of flights), and 'people' (passenger count)
  * 
- * @param {number} paramCount - Number of dependent query parameters to remove, e.g. 2 would remove and 'distance' and 'profile'
- * @param {boolean} isDebug - if true, write a message to the console log
+ * @param {string} param - The key of the dependent query parameter to remove, along with its dependents
+ * @param {boolean} isDebug - if true, write a message to the console log for each existing param that was deleted
  */
-export function removeQueryParams(paramCount, isDebug) {
+export function removeQueryParams(param, isDebug) {
     const url = new URL(window.location.href);
+    const paramValues = Object.values(DEPENDENT_PARAMS);
+    const paramCount = paramValues.indexOf(param);
     Object.keys(DEPENDENT_PARAMS).forEach((key, index) => {
-        // Index: 0 (years), 1 (distance), ... 5 (flights), 6 (people)
+        // Index: 0 (distance), 1 (profile), 2 (model), 3 (sector), 4 (trips), 5 (triptype), 6 (people)
         if (paramCount >= index) {
-            url.searchParams.delete(DEPENDENT_PARAMS[key]);
-            if (isDebug) {
-                console.log(`removeQueryParams(${paramCount}) deleted ${DEPENDENT_PARAMS[key]}`);
+            if (url.searchParams.has(DEPENDENT_PARAMS[key])) {
+                url.searchParams.delete(DEPENDENT_PARAMS[key]);
+                logIfDebug(isDebug, `removeQueryParams(${paramCount}) deleted ${DEPENDENT_PARAMS[key]}`);
             }
         }
     });
@@ -184,11 +199,11 @@ export function removeQueryParams(paramCount, isDebug) {
  */
 function removeQueryParam(paramKey, isDebug) {
     const url = new URL(window.location.href);
-    url.searchParams.delete(paramKey);
-    if (isDebug) {
-        console.log(`removeQueryParam deleted ${paramKey}`);
+    if (url.searchParams.has(paramKey)) {
+        url.searchParams.delete(paramKey);
+        logIfDebug(isDebug, `removeQueryParam deleted ${paramKey}`);
+        window.history.replaceState({}, '', url.toString());
     }
-    window.history.replaceState({}, '', url.toString());
 }
 
 /**
@@ -204,10 +219,7 @@ function setQueryParam(key, value, isDebug) {
 
     // Set or update the query parameter
     url.searchParams.set(key, value);
-
-    if (isDebug) {
-        console.log(`setQueryParam set ${key}=${value}`);
-    }
+    logIfDebug(isDebug, `setQueryParam set ${key}=${value}`);
 
     // Update the browser URL without reloading
     window.history.replaceState({}, '', url.toString());
