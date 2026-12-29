@@ -7,7 +7,6 @@ import {
     buildLineChart,
     calculateDataSet,
     getDefaultPulseResponseModel,
-    getFormattedNumber,
     getTimeToHiroshimaText
 } from './flightCharts.js';
 
@@ -20,6 +19,12 @@ let totalChart = null;
 
 // Shared PulseResponseModel using default values
 const prm = getDefaultPulseResponseModel();
+
+// Use a standard formatter to add commas to numbers for readability
+function getFormattedNumber(x) {
+    // TODO: Can we get formatting and also number of decimals? 
+    return x.toLocaleString();
+}
 
 /**
  * Called once the DOM is loaded. Adds a generic event listener for changes to page controls, populates various static elements,

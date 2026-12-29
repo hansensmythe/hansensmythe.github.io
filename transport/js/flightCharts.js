@@ -188,12 +188,6 @@ export function calculateDataSet(prm, kgBurnedFuel, yearsToRender, labelText) {
     };
 }
 
-// Use a standard formatter to add commas to numbers for readability
-export function getFormattedNumber(x) {
-    // TODO: Can we get formatting and also number of decimals? 
-    return x.toLocaleString();
-}
-
 /**
  * Generate user-friendly description of the time before greenhouse gases will trap a Hiroshima's worth
  * of heat after burning fossil fuels generating an initial amount of megajoules.
@@ -223,7 +217,7 @@ export function getTimeToHiroshimaText(radiativeForcingYears, totalMegajoules, y
             timeForHiroshima *= AVG_DAYS_PER_MONTH;
             timeLabel = 'days'
         }
-        timeToHiroshimaText = `${getFormattedNumber(timeForHiroshima)} ${timeLabel}`
+        timeToHiroshimaText = `${timeForHiroshima.toLocaleString()} ${timeLabel}`
     }
     return timeToHiroshimaText;
 }
